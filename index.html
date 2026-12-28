@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BÀI 3: KHÁM PHÁ HOẠT ĐỘNG CỦA LED</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F4F6F9;
+      color: #1C2B33;
+      overflow-x: hidden;
+    }
+
+    /* Meta Developer Dashboard aesthetic */
+    .meta-blue { color: #0866FF; }
+    .bg-meta-blue { background-color: #0866FF; }
+    .bg-meta-blue:hover { background-color: #0054DB; }
+
+    .nav-btn {
+      position: relative;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .nav-btn.active {
+      background-color: #EBF3FF;
+      color: #0866FF;
+      font-weight: 600;
+    }
+    .nav-btn.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background-color: #0866FF;
+    }
+    .nav-btn.active svg { color: #0866FF; }
+
+    .panel-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Smooth screen transition */
+    .screen-view {
+      animation: fadeSlide 0.22s ease forwards;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 3D containers */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    .canvas-stage canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Animated SVG current flow */
+    @keyframes flowDash {
+      to { stroke-dashoffset: -28; }
+    }
+    .wire-flow {
+      stroke-dasharray: 8 6;
+      animation: flowDash 0.8s linear infinite;
+    }
+
+    /* Guide step animations */
+    @keyframes floatDrop {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(16px); }
+    }
+    .anim-drop { animation: floatDrop 2.2s ease-in-out infinite; }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.45; transform: scale(0.96); }
+      50% { opacity: 0.95; transform: scale(1.06); }
+    }
+    .anim-glow { transform-origin: center; animation: pulseGlow 1.6s ease-in-out infinite; }
+
+    /* Toast */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-item { animation: toastIn 0.2s ease forwards; }
+
+    /* Draggable cursor for 2D web practice */
+    .draggable-led { cursor: grab; transition: filter 0.15s ease; }
+    .draggable-led:active { cursor: grabbing; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- ======================================================================= -->
+  <!-- KHU VỰC 1: THANH TIÊU ĐỀ PHÍA TRÊN (HEADER CỐ ĐỊNH)                     -->
+  <!-- ======================================================================= -->
+  <header class="h-14 shrink-0 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center gap-3 z-40">
+    <button id="mobile-menu-btn" type="button" aria-label="Mở danh mục"
+      class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+    <div class="w-9 h-9 rounded-xl bg-meta-blue text-white flex items-center justify-center shadow-sm shrink-0">
+      <!-- LED Icon -->
+      <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 14V8a3 3 0 0 1 6 0v6"/>
+        <path d="M7 14h10"/>
+        <path d="M10 14v7"/>
+        <path d="M14 14v5"/>
+        <path d="M12 2v1"/>
+        <path d="M4.9 4.9l.7.7"/>
+        <path d="M19.1 4.9l-.7.7"/>
+      </svg>
+    </div>
+    <h1 class="text-sm sm:text-base lg:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+      BÀI 3: KHÁM PHÁ HOẠT ĐỘNG CỦA LED
+    </h1>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- BỐ CỤC CHÍNH: SIDEBAR TRÁI CỐ ĐỊNH + MÀN HÌNH NỘI DUNG CHÍNH            -->
+  <!-- ======================================================================= -->
+  <div class="flex-1 flex min-h-0 relative">
+    <!-- Backdrop for mobile sidebar -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- KHU VỰC 2: THANH DANH MỤC BÊN TRÁI (SIDEBAR - ĐÚNG 4 NHÓM CHÍNH) -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 top-14 lg:top-0 z-30 w-64 bg-white border-r border-slate-200 p-3.5 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0 overflow-y-auto">
+      <nav class="space-y-1.5" aria-label="Danh mục bài học">
+
+        <!-- 1. GIỚI THIỆU LED -->
+        <button data-screen="intro-led" type="button"
+          class="nav-btn active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 text-left">
+          <span class="flex items-center gap-3">
+            <i data-lucide="lightbulb" class="w-4 h-4 text-slate-500 shrink-0"></i>
+            <span>GIỚI THIỆU LED</span>
+          </span>
+          <span id="dot-intro-led" class="w-2 h-2 rounded-full bg-slate-200"></span>
+        </button>
+
+        <!-- 2. BẢN HƯỚNG DẪN THỰC HÀNH -->
+        <button data-screen="guide" type="button"
+          class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 text-left">
+          <span class="flex items-center gap-3">
+            <i data-lucide="file-text" class="w-4 h-4 text-slate-500 shrink-0"></i>
+            <span>BẢN HƯỚNG DẪN THỰC HÀNH</span>
+          </span>
+          <span id="dot-guide" class="w-2 h-2 rounded-full bg-slate-200"></span>
+        </button>
+
+        <!-- 3. THỰC HÀNH (2 LỰA CHỌN CON) -->
+        <div class="pt-1">
+          <div class="px-3 py-2 flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-slate-400">
+            <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+            <span>THỰC HÀNH</span>
+          </div>
+          <div class="pl-3 space-y-1">
+            <!-- 3a. Thực hành trên Web -->
+            <button data-screen="web-practice" type="button"
+              class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 text-left">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="monitor" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                <span>Thực hành trên Web</span>
+              </span>
+              <span id="dot-web-practice" class="w-2 h-2 rounded-full bg-slate-200"></span>
+            </button>
+            <!-- 3b. Thực hành phòng ảo VR -->
+            <button data-screen="vr-practice" type="button"
+              class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 text-left">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="glasses" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                <span>Thực hành phòng ảo VR</span>
+              </span>
+              <span id="dot-vr-practice" class="w-2 h-2 rounded-full bg-slate-200"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. KIỂM TRA ĐÁNH GIÁ -->
+        <div class="pt-1">
+          <button data-screen="assessment" type="button"
+            class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-slate-700 hover:bg-slate-100 text-left">
+            <span class="flex items-center gap-3">
+              <i data-lucide="clipboard-check" class="w-4 h-4 text-slate-500 shrink-0"></i>
+              <span>KIỂM TRA ĐÁNH GIÁ</span>
+            </span>
+            <span id="dot-assessment" class="w-2 h-2 rounded-full bg-slate-200"></span>
+          </button>
+        </div>
+
+      </nav>
+
+      <!-- Compact Session Progress Footer -->
+      <div class="mt-6 p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+          <span>Tiến độ phiên học</span>
+          <span id="sidebar-pct" class="text-blue-600">0%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="sidebar-bar" class="h-full bg-meta-blue transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- KHU VỰC 3: MÀN HÌNH NỘI DUNG CHÍNH (MAIN CONTENT)                     -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6">
+
+      <!-- =================================================================== -->
+      <!-- MÀN HÌNH 1: GIỚI THIỆU LED (MÔ HÌNH 3D TƯƠNG TÁC)                   -->
+      <!-- =================================================================== -->
+      <section id="screen-intro-led" class="screen-view max-w-6xl mx-auto h-full flex flex-col gap-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+          <!-- 3D LED Interactive Viewer -->
+          <div class="lg:col-span-8 panel-card p-3 flex flex-col">
+            <div id="intro-3d-wrap" class="canvas-stage flex-1 min-h-[380px] lg:min-h-[500px] bg-gradient-to-b from-slate-900 to-slate-800">
+              <!-- Floating Polarity Badges -->
+              <div class="absolute top-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
+                <div class="pointer-events-auto flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-full bg-red-500/90 text-white text-xs font-bold shadow">Chân dài: Anot (+)</span>
+                  <span class="px-2.5 py-1 rounded-full bg-slate-800/90 text-slate-100 border border-slate-600 text-xs font-bold shadow">Chân ngắn: Katot (-)</span>
+                </div>
+                <button id="intro-led-glow-btn" type="button"
+                  class="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-900 text-xs font-bold shadow transition">
+                  <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+                  <span id="intro-glow-label">Thử phát sáng</span>
+                </button>
+              </div>
+
+              <!-- Bottom Zoom / Reset Controls -->
+              <div class="absolute bottom-3 left-3 right-3 z-10 flex items-center justify-between pointer-events-none">
+                <div class="pointer-events-auto flex items-center gap-1 bg-slate-900/80 backdrop-blur p-1 rounded-lg border border-slate-700">
+                  <button id="intro-zoom-in" type="button" aria-label="Phóng to" class="w-8 h-7 rounded text-white hover:bg-slate-700 text-sm font-bold">+</button>
+                  <button id="intro-zoom-out" type="button" aria-label="Thu nhỏ" class="w-8 h-7 rounded text-white hover:bg-slate-700 text-sm font-bold">−</button>
+                  <button id="intro-cam-reset" type="button" class="px-2.5 h-7 rounded text-slate-200 hover:bg-slate-700 text-xs font-medium">Đặt lại góc</button>
+                </div>
+                <span class="hidden sm:inline-block bg-slate-900/75 text-slate-300 text-[11px] px-2.5 py-1 rounded-lg border border-slate-700">
+                  Kéo để xoay 360° • Cuộn để phóng to • Nhấn vào từng bộ phận
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Parts Selector (Minimal Text, Visual Icons) -->
+          <div class="lg:col-span-4 flex flex-col gap-4">
+            <div class="panel-card p-4 flex-1 flex flex-col justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
+                  <i data-lucide="scan-eye" class="w-4 h-4 text-blue-600"></i>
+                  <span>Chọn bộ phận trên LED 3D</span>
+                </h2>
+                <div id="led-parts-buttons" class="space-y-2">
+                  <button data-part="dome" type="button" class="led-part-btn w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition">
+                    <span class="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0"><i data-lucide="sun" class="w-4 h-4"></i></span>
+                    <span class="text-xs font-bold text-slate-800">Vỏ nhựa Epoxy</span>
+                  </button>
+                  <button data-part="chip" type="button" class="led-part-btn w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition">
+                    <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
+                    <span class="text-xs font-bold text-slate-800">Chip bán dẫn phát quang</span>
+                  </button>
+                  <button data-part="anode" type="button" class="led-part-btn w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition">
+                    <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-sm shrink-0">+</span>
+                    <span class="text-xs font-bold text-slate-800">Chân dài — Anot (+)</span>
+                  </button>
+                  <button data-part="cathode" type="button" class="led-part-btn w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition">
+                    <span class="w-8 h-8 rounded-lg bg-slate-200 text-slate-800 flex items-center justify-center font-extrabold text-sm shrink-0">−</span>
+                    <span class="text-xs font-bold text-slate-800">Chân ngắn — Katot (-)</span>
+                  </button>
+                  <button data-part="notch" type="button" class="led-part-btn w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition">
+                    <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="minus-square" class="w-4 h-4"></i></span>
+                    <span class="text-xs font-bold text-slate-800">Cạnh vát phẳng</span>
+                  </button>
+                </div>
+
+                <!-- Minimal Info Display -->
+                <div id="led-part-info" class="mt-4 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
+                  <div id="part-info-title" class="text-xs font-bold text-blue-900">Đèn LED 5mm</div>
+                  <p id="part-info-desc" class="text-xs text-blue-800 mt-1">Nhấn trực tiếp vào các bộ phận trên mô hình 3D hoặc danh sách trên để xem chức năng.</p>
+                </div>
+              </div>
+
+              <button data-goto="guide" type="button"
+                class="mt-4 w-full py-2.5 rounded-xl bg-meta-blue text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition">
+                <span>Xem hướng dẫn thực hành</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MÀN HÌNH 2: BẢN HƯỚNG DẪN THỰC HÀNH (TRỰC QUAN & HOẠT HỌA)          -->
+      <!-- =================================================================== -->
+      <section id="screen-guide" class="screen-view hidden max-w-5xl mx-auto">
+        <div class="panel-card p-5 sm:p-7 flex flex-col gap-5">
+          <!-- Stepper Dots -->
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-2">
+              <span id="guide-step-pill" class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">Bước 1 / 4</span>
+              <h2 id="guide-step-title" class="text-base sm:text-lg font-extrabold text-slate-900">Nhận diện Anot (+) và Katot (-)</h2>
+            </div>
+            <div id="guide-dots" class="flex items-center gap-2">
+              <span class="w-7 h-2 rounded-full bg-meta-blue transition-all"></span>
+              <span class="w-2.5 h-2 rounded-full bg-slate-200 transition-all"></span>
+              <span class="w-2.5 h-2 rounded-full bg-slate-200 transition-all"></span>
+              <span class="w-2.5 h-2 rounded-full bg-slate-200 transition-all"></span>
+            </div>
+          </div>
+
+          <!-- Animated Visual Stage -->
+          <div id="guide-visual-box" class="w-full min-h-[320px] sm:min-h-[360px] rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-4 overflow-hidden">
+            <!-- Populated dynamically with animated SVG per step -->
+          </div>
+
+          <!-- Short Visual Caption -->
+          <div id="guide-caption" class="text-center text-sm font-semibold text-slate-700"></div>
+
+          <!-- Back / Next Controls -->
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <button id="guide-prev-btn" type="button"
+              class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-40 transition">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              <span>Quay lại</span>
+            </button>
+            <div class="flex items-center gap-2">
+              <button id="guide-next-btn" type="button"
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-meta-blue text-white text-sm font-semibold shadow-sm transition">
+                <span id="guide-next-label">Tiếp tục</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MÀN HÌNH 3a: THỰC HÀNH TRÊN WEB (MÔ PHỎNG KÉO THẢ TRỰC QUAN)        -->
+      <!-- =================================================================== -->
+      <section id="screen-web-practice" class="screen-view hidden max-w-6xl mx-auto space-y-4">
+        <div class="panel-card p-4 sm:p-5 space-y-4">
+          <!-- Status Banner -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="web-status-pill" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold border border-slate-200">
+              <span id="web-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="web-status-text">Kéo thả đèn LED vào bo mạch để bắt đầu</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-mono font-bold">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200">DC: <span id="web-v-read">0.0V</span></span>
+              <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">R: 220Ω</span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">I: <span id="web-i-read">0.0 mA</span></span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Circuit Workbench -->
+          <div class="rounded-2xl bg-slate-900 border border-slate-700 overflow-hidden">
+            <svg id="web-circuit-svg" viewBox="0 0 880 420" class="w-full h-auto block select-none" aria-label="Bàn mô phỏng mạch đèn LED trên Web">
+              <defs>
+                <radialGradient id="ledGlowGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ff6b6b" stop-opacity="0.95"/>
+                  <stop offset="45%" stop-color="#ef4444" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+
+              <!-- Subtle Lab Grid -->
+              <rect width="880" height="420" fill="#131c2b"/>
+              <g stroke="#1e293b" stroke-width="1">
+                <line x1="0" y1="84" x2="880" y2="84"/><line x1="0" y1="168" x2="880" y2="168"/>
+                <line x1="0" y1="252" x2="880" y2="252"/><line x1="0" y1="336" x2="880" y2="336"/>
+                <line x1="176" y1="0" x2="176" y2="420"/><line x1="352" y1="0" x2="352" y2="420"/>
+                <line x1="528" y1="0" x2="528" y2="420"/><line x1="704" y1="0" x2="704" y2="420"/>
+              </g>
+
+              <!-- Component Tray (Left) -->
+              <rect x="30" y="130" width="145" height="190" rx="14" fill="#1e293b" stroke="#334155" stroke-width="2" stroke-dasharray="6 4"/>
+              <text x="102" y="156" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="700">KHAY LINH KIỆN</text>
+
+              <!-- Breadboard (Center) -->
+              <g id="svg-breadboard">
+                <rect x="225" y="175" width="350" height="175" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+                <line x1="245" y1="196" x2="555" y2="196" stroke="#ef4444" stroke-width="3"/>
+                <line x1="245" y1="328" x2="555" y2="328" stroke="#2563eb" stroke-width="3"/>
+                <rect x="240" y="256" width="320" height="12" rx="3" fill="#e2e8f0"/>
+                <text x="234" y="200" fill="#ef4444" font-size="13" font-weight="800">+</text>
+                <text x="235" y="332" fill="#2563eb" font-size="14" font-weight="800">−</text>
+                <!-- Target LED Socket Highlight -->
+                <rect id="svg-led-dropzone" x="288" y="212" width="104" height="84" rx="10" fill="#dbeafe" fill-opacity="0.65" stroke="#0866ff" stroke-width="2.5" stroke-dasharray="6 4"/>
+                <text id="svg-drop-hint" x="340" y="246" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="700">THẢ LED VÀO ĐÂY</text>
+                <circle cx="322" cy="276" r="5" fill="#334155"/>
+                <circle cx="358" cy="276" r="5" fill="#334155"/>
+
+                <!-- Mounted 220 Ohm Resistor -->
+                <g transform="translate(422, 262)">
+                  <line x1="-22" y1="14" x2="0" y2="14" stroke="#94a3b8" stroke-width="4"/>
+                  <line x1="78" y1="14" x2="100" y2="14" stroke="#94a3b8" stroke-width="4"/>
+                  <rect x="0" y="3" width="78" height="22" rx="8" fill="#e6cfa8" stroke="#b49a6c" stroke-width="2"/>
+                  <rect x="14" y="3" width="7" height="22" fill="#dc2626"/>
+                  <rect x="28" y="3" width="7" height="22" fill="#dc2626"/>
+                  <rect x="42" y="3" width="7" height="22" fill="#78350f"/>
+                  <rect x="58" y="3" width="6" height="22" fill="#d97706"/>
+                  <text x="39" y="-5" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">220Ω</text>
+                </g>
+              </g>
+
+              <!-- DC 5V Power Supply (Right) -->
+              <g id="svg-psu" transform="translate(625, 130)">
+                <rect x="0" y="0" width="220" height="220" rx="16" fill="#f1f5f9" stroke="#0866ff" stroke-width="3"/>
+                <text x="110" y="26" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800">NGUỒN DC 5V</text>
+                <!-- LCD -->
+                <rect x="20" y="38" width="180" height="62" rx="8" fill="#0f172a"/>
+                <text id="svg-psu-v" x="34" y="66" fill="#38bdf8" font-family="monospace" font-size="22" font-weight="700">0.0 V</text>
+                <text id="svg-psu-i" x="34" y="90" fill="#34d399" font-family="monospace" font-size="16" font-weight="700">0.0 mA</text>
+                <text id="svg-psu-pol" x="188" y="62" text-anchor="end" fill="#22c55e" font-size="11" font-weight="700">CHUẨN</text>
+                <!-- Interactive Power Button on PSU -->
+                <g id="svg-psu-power-btn" class="cursor-pointer">
+                  <rect x="20" y="114" width="84" height="32" rx="8" fill="#64748b"/>
+                  <text id="svg-psu-power-txt" x="62" y="135" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">TẮT</text>
+                </g>
+                <!-- Interactive Polarity Swap Button on PSU -->
+                <g id="svg-psu-swap-btn" class="cursor-pointer">
+                  <rect x="116" y="114" width="84" height="32" rx="8" fill="#f59e0b"/>
+                  <text x="158" y="135" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">ĐẢO CỰC</text>
+                </g>
+                <!-- Terminals -->
+                <circle cx="62" cy="182" r="14" fill="#dc2626" stroke="#991b1b" stroke-width="3"/>
+                <text x="62" y="187" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800">+</text>
+                <circle cx="158" cy="182" r="14" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
+                <text x="158" y="187" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="800">−</text>
+              </g>
+
+              <!-- Dynamic Wires Layer -->
+              <g id="svg-wires-layer" opacity="0">
+                <!-- Green jumper LED right pin to Resistor left -->
+                <path d="M 358 276 Q 379 294 400 276" fill="none" stroke="#10b981" stroke-width="5" stroke-linecap="round"/>
+                <!-- Red (+) Wire -->
+                <path id="svg-wire-red" d="M 687 312 C 687 385, 322 390, 322 276" fill="none" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+                <!-- Black (-) Wire -->
+                <path id="svg-wire-black" d="M 783 312 C 783 402, 522 398, 522 276" fill="none" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+                <!-- Animated Current Flow Overlay (Visible only when lit) -->
+                <path id="svg-flow-red" d="M 687 312 C 687 385, 322 390, 322 276" fill="none" stroke="#fef08a" stroke-width="2.5" class="wire-flow" opacity="0"/>
+                <path id="svg-flow-black" d="M 522 276 C 522 398, 783 402, 783 312" fill="none" stroke="#fef08a" stroke-width="2.5" class="wire-flow" opacity="0"/>
+              </g>
+
+              <!-- Draggable 2D LED Component -->
+              <g id="svg-draggable-led" class="draggable-led" transform="translate(102, 235)">
+                <!-- Radiant Glow Circle -->
+                <circle id="svg-led-glow" cx="0" cy="-42" r="68" fill="url(#ledGlowGrad)" opacity="0"/>
+                <!-- Left Leg (Anode when not rotated) -->
+                <line id="svg-leg-left" x1="-18" y1="-8" x2="-18" y2="52" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+                <!-- Right Leg (Cathode when not rotated) -->
+                <line id="svg-leg-right" x1="18" y1="-8" x2="18" y2="36" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+                <!-- Polarity Tags on Legs -->
+                <circle id="svg-tag-left-bg" cx="-18" cy="14" r="10" fill="#dc2626"/>
+                <text id="svg-tag-left-txt" x="-18" y="18" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">+</text>
+                <circle id="svg-tag-right-bg" cx="18" cy="14" r="10" fill="#334155"/>
+                <text id="svg-tag-right-txt" x="18" y="18" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">−</text>
+                <!-- LED Dome -->
+                <path id="svg-led-dome" d="M -28 -10 L -28 -46 A 28 28 0 0 1 28 -46 L 28 -10 Z" fill="#dc2626" fill-opacity="0.72" stroke="#fca5a5" stroke-width="2"/>
+                <rect x="-32" y="-12" width="64" height="9" rx="3" fill="#b91c1c"/>
+                <!-- Specular Highlight -->
+                <path d="M -16 -46 A 14 14 0 0 1 -6 -58" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="3" stroke-linecap="round"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Minimal Action Controls Bar -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <button id="web-btn-mount" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+              <span id="web-btn-mount-txt">Lắp LED</span>
+            </button>
+            <button id="web-btn-rotate" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4 text-indigo-600"></i>
+              <span>Xoay LED 180°</span>
+            </button>
+            <button id="web-btn-wire" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="cable" class="w-4 h-4 text-emerald-600"></i>
+              <span id="web-btn-wire-txt">Nối dây DC</span>
+            </button>
+            <button id="web-btn-swap" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-600"></i>
+              <span>Đảo cực DC</span>
+            </button>
+            <button id="web-btn-power" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="power" class="w-4 h-4 text-rose-600"></i>
+              <span id="web-btn-power-txt">Bật nguồn</span>
+            </button>
+            <button id="web-btn-reset" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-600 transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Làm lại</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MÀN HÌNH 3b: THỰC HÀNH PHÒNG ẢO VR (THREE.JS + WEBXR META QUEST 3)  -->
+      <!-- =================================================================== -->
+      <section id="screen-vr-practice" class="screen-view hidden max-w-6xl mx-auto space-y-4">
+        <div class="panel-card p-3 sm:p-4 space-y-3">
+          <!-- VR Top Action Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="vr-status-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200">
+              <span id="vr-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="vr-status-text">Phòng thực hành 3D — Sẵn sàng</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="vr-xr-chip" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                Meta Quest 3 • WebXR
+              </span>
+              <button id="vr-enter-btn" type="button"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-meta-blue text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                <i data-lucide="glasses" class="w-4 h-4"></i>
+                <span id="vr-enter-label">Enter VR</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3D VR Lab Viewport -->
+          <div id="vr-3d-wrap" class="canvas-stage h-[420px] sm:h-[500px] bg-slate-900 border border-slate-700">
+            <!-- Bottom Camera / Movement Overlay -->
+            <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+              <div class="pointer-events-auto flex items-center gap-1 bg-slate-900/80 backdrop-blur p-1 rounded-lg border border-slate-700">
+                <button id="vr-cam-front" type="button" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-200 hover:bg-slate-700">Góc chuẩn</button>
+                <button id="vr-cam-led" type="button" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-200 hover:bg-slate-700">Soi LED</button>
+                <button id="vr-cam-top" type="button" class="px-2.5 py-1 rounded text-[11px] font-semibold text-slate-200 hover:bg-slate-700">Từ trên</button>
+                <button id="vr-move-fwd" type="button" title="Tiến lại gần" class="px-2 py-1 rounded text-[11px] font-bold text-slate-200 hover:bg-slate-700">+</button>
+                <button id="vr-move-back" type="button" title="Lùi ra xa" class="px-2 py-1 rounded text-[11px] font-bold text-slate-200 hover:bg-slate-700">−</button>
+              </div>
+              <span class="hidden md:inline-block bg-slate-900/75 text-slate-300 text-[11px] px-2.5 py-1 rounded-lg border border-slate-700">
+                Kéo LED để lắp • Nhấn nút trên nguồn DC • WASD di chuyển
+              </span>
+            </div>
+          </div>
+
+          <!-- Minimal VR Quick Controls -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <button id="vr-act-mount" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+              <span id="vr-act-mount-txt">Lắp LED</span>
+            </button>
+            <button id="vr-act-rotate" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="refresh-cw" class="w-4 h-4 text-indigo-600"></i>
+              <span>Xoay LED 180°</span>
+            </button>
+            <button id="vr-act-wire" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="cable" class="w-4 h-4 text-emerald-600"></i>
+              <span id="vr-act-wire-txt">Nối dây DC</span>
+            </button>
+            <button id="vr-act-swap" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-600"></i>
+              <span>Đảo cực DC</span>
+            </button>
+            <button id="vr-act-power" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-300 text-xs font-bold text-slate-800 transition">
+              <i data-lucide="power" class="w-4 h-4 text-rose-600"></i>
+              <span id="vr-act-power-txt">Bật nguồn</span>
+            </button>
+            <button id="vr-act-reset" type="button" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-600 transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Làm lại</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MÀN HÌNH 4: KIỂM TRA ĐÁNH GIÁ                                       -->
+      <!-- =================================================================== -->
+      <section id="screen-assessment" class="screen-view hidden max-w-5xl mx-auto space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Left: Practical Tasks Checklist + Score Card -->
+          <div class="lg:col-span-5 space-y-4">
+            <!-- Score Visual Card -->
+            <div class="panel-card p-5 flex items-center gap-4">
+              <div class="relative w-20 h-20 shrink-0">
+                <svg viewBox="0 0 80 80" class="w-20 h-20 -rotate-90">
+                  <circle cx="40" cy="40" r="34" fill="none" stroke="#E2E8F0" stroke-width="8"/>
+                  <circle id="score-ring" cx="40" cy="40" r="34" fill="none" stroke="#0866FF" stroke-width="8" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="213.6" class="transition-all duration-500"/>
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <span id="assess-score-num" class="text-lg font-extrabold text-slate-900">0.0</span>
+                </div>
+              </div>
+              <div>
+                <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Kết quả đánh giá</div>
+                <div id="assess-grade-label" class="text-base font-extrabold text-slate-900 mt-0.5">Chưa hoàn thành</div>
+                <div id="assess-summary-sub" class="text-xs text-slate-500 mt-0.5">Hoàn thành thực hành &amp; trả lời 4 câu hỏi</div>
+              </div>
+            </div>
+
+            <!-- Practical Milestones -->
+            <div class="panel-card p-5 space-y-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Nhiệm vụ thực hành</h3>
+              <div id="assess-tasks-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Right: 4 Visual Multiple-Choice Questions -->
+          <div class="lg:col-span-7 panel-card p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+              <i data-lucide="clipboard-check" class="w-4 h-4 text-blue-600"></i>
+              <span>Câu hỏi kiểm tra nhanh (4 câu)</span>
+            </h3>
+            <form id="assess-quiz-form" class="space-y-3.5">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-800 mb-2">1. Chân dài hơn của đèn LED là cực nào?</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q1" value="anode" /> <span>Anot (+)</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q1" value="cathode" /> <span>Katot (-)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-800 mb-2">2. Đấu nguồn DC như thế nào để LED phát sáng?</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q2" value="fwd" /> <span>(+) → Anot, (-) → Katot</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q2" value="rev" /> <span>(-) → Anot, (+) → Katot</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-800 mb-2">3. Khi đấu ngược cực, hiện tượng gì xảy ra?</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q3" value="off" /> <span>LED không sáng (I = 0)</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q3" value="on" /> <span>LED sáng mạnh hơn</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-xs font-bold text-slate-800 mb-2">4. Điện trở 220Ω mắc nối tiếp với LED có tác dụng gì?</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q4" value="limit" /> <span>Hạn dòng, bảo vệ LED</span>
+                  </label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium cursor-pointer hover:border-blue-400">
+                    <input type="radio" name="q4" value="boost" /> <span>Tăng điện áp lên 220V</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-meta-blue text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                  Chấm điểm &amp; Xem kết quả
+                </button>
+                <button id="assess-reset-btn" type="button" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition">
+                  Làm lại
+                </button>
+              </div>
+              <div id="assess-quiz-msg" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- TOAST FEEDBACK -->
+  <div id="toast-wrap" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. SESSION STATE (SAVED ACROSS SCREEN SWITCHES)
+      // =======================================================================
+      const state = {
+        screen: 'intro-led',
+        introExplored: new Set(),
+        introGlow: false,
+        guideStep: 0, // 0..3
+        guideFinished: false,
+
+        // Shared Web & VR Practice Circuit State (independent or synced nicely)
+        web: { mounted: false, rotated: false, wired: false, swapped: false, power: false },
+        vr:  { mounted: false, rotated: false, wired: false, swapped: false, power: false },
+
+        // Milestones for Assessment
+        tasks: {
+          exploredLED: false,
+          mountedLED: false,
+          forwardLit: false,
+          reverseBlocked: false
+        },
+        quizSubmitted: false,
+        quizCorrect: 0
+      };
+
+      const LED_PART_INFO = {
+        dome:    { title: 'Vỏ nhựa Epoxy trong suốt', desc: 'Bảo vệ chip bán dẫn và hội tụ ánh sáng phát ra từ LED.' },
+        chip:    { title: 'Chip bán dẫn P–N', desc: 'Phát ánh sáng khi có dòng điện chạy theo chiều thuận từ Anot sang Katot.' },
+        anode:   { title: 'Chân dài — Cực dương Anot (+)', desc: 'Nối với cực dương (+) của nguồn điện một chiều DC.' },
+        cathode: { title: 'Chân ngắn — Cực âm Katot (-)', desc: 'Nối với cực âm (-) của nguồn DC (qua điện trở hạn dòng 220Ω).' },
+        notch:   { title: 'Cạnh vát phẳng trên vành nhựa', desc: 'Dấu hiệu nhận biết nhanh phía cực âm Katot (-) kể cả khi chân đã bị cắt bằng nhau.' }
+      };
+
+      // =======================================================================
+      // 2. TOAST FEEDBACK
+      // =======================================================================
+      function toast(msg, kind) {
+        const wrap = document.getElementById('toast-wrap');
+        if (!wrap) return;
+        const el = document.createElement('div');
+        const cls = {
+          success: 'bg-emerald-600 text-white',
+          warn: 'bg-amber-500 text-white',
+          info: 'bg-slate-800 text-white'
+        }[kind || 'info'];
+        el.className = 'toast-item pointer-events-auto px-3.5 py-2 rounded-xl text-xs font-semibold shadow-lg ' + cls;
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      // =======================================================================
+      // 3. NAVIGATION (3 FIXED ZONES, ZERO PAGE RELOAD)
+      // =======================================================================
+      function switchScreen(name) {
+        state.screen = name;
+        document.querySelectorAll('.screen-view').forEach(s => s.classList.add('hidden'));
+        const target = document.getElementById('screen-' + name);
+        if (target) target.classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.screen === name);
+        });
+        closeSidebar();
+
+        if (name === 'intro-led') {
+          initIntro3D();
+          setTimeout(resizeIntro3D, 30);
+        } else if (name === 'guide') {
+          renderGuideStep();
+        } else if (name === 'web-practice') {
+          renderWebCircuit();
+        } else if (name === 'vr-practice') {
+          initVR3D();
+          setTimeout(resizeVR3D, 30);
+          syncVR3D();
+        } else if (name === 'assessment') {
+          renderAssessment();
+        }
+        updateSidebarProgress();
+      }
+
+      function openSidebar() {
+        document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.remove('hidden');
+      }
+      function closeSidebar() {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+      }
+
+      function updateSidebarProgress() {
+        const doneIntro = state.tasks.exploredLED;
+        const doneGuide = state.guideFinished;
+        const doneWeb = state.web.mounted && (state.tasks.forwardLit || state.tasks.reverseBlocked);
+        const doneVR = state.vr.mounted;
+        const doneAssess = state.quizSubmitted && state.quizCorrect === 4;
+
+        const setDot = (id, ok) => {
+          const el = document.getElementById(id);
+          if (el) el.className = 'w-2 h-2 rounded-full ' + (ok ? 'bg-emerald-500' : 'bg-slate-200');
+        };
+        setDot('dot-intro-led', doneIntro);
+        setDot('dot-guide', doneGuide);
+        setDot('dot-web-practice', doneWeb);
+        setDot('dot-vr-practice', doneVR);
+        setDot('dot-assessment', doneAssess);
+
+        const count = [doneIntro, doneGuide, state.tasks.mountedLED, state.tasks.forwardLit, state.tasks.reverseBlocked, doneAssess].filter(Boolean).length;
+        const pct = Math.round((count / 6) * 100);
+        document.getElementById('sidebar-pct').textContent = pct + '%';
+        document.getElementById('sidebar-bar').style.width = pct + '%';
+      }
+
+      // =======================================================================
+      // 4. SCREEN 1: 3D LED INSPECTOR (THREE.JS)
+      // =======================================================================
+      let introReady = false;
+      let iScene, iCamera, iRenderer, iLedGroup, iDomeMat, iLight, iHalo;
+      let iOrbit = { theta: 0.42, phi: 1.32, radius: 5.3, drag: false, lastX: 0, lastY: 0 };
+      const iPickMeshes = [];
+      const iRay = new THREE.Raycaster();
+      const iPtr = new THREE.Vector2();
+
+      function makeHaloTex() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+        g.addColorStop(0, 'rgba(255,200,200,1)');
+        g.addColorStop(0.35, 'rgba(255,60,60,0.7)');
+        g.addColorStop(1, 'rgba(255,60,60,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function initIntro3D() {
+        if (introReady) return;
+        const wrap = document.getElementById('intro-3d-wrap');
+        if (!wrap) return;
+
+        iScene = new THREE.Scene();
+        iScene.background = new THREE.Color(0x131d2e);
+        iCamera = new THREE.PerspectiveCamera(42, wrap.clientWidth / wrap.clientHeight, 0.1, 50);
+
+        iRenderer = new THREE.WebGLRenderer({ antialias: true });
+        iRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        iRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
+        wrap.appendChild(iRenderer.domElement);
+
+        iScene.add(new THREE.HemisphereLight(0xf0f6ff, 0x1e293b, 1.0));
+        const dl = new THREE.DirectionalLight(0xffffff, 1.1);
+        dl.position.set(3, 5, 4);
+        iScene.add(dl);
+
+        iLedGroup = new THREE.Group();
+        const addPart = (mesh, key) => {
+          mesh.userData.partKey = key;
+          iPickMeshes.push(mesh);
+          iLedGroup.add(mesh);
+        };
+
+        // Epoxy Dome
+        iDomeMat = new THREE.MeshStandardMaterial({
+          color: 0xdc2626, emissive: 0x330000, emissiveIntensity: 0.2,
+          roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.84
+        });
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2), iDomeMat);
+        cap.position.y = 0.72;
+        addPart(cap, 'dome');
+
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.85, 32), iDomeMat);
+        cyl.position.y = 0.30;
+        addPart(cyl, 'dome');
+
+        // Base rim + Flat Notch on Cathode side (+X)
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.18, 32), iDomeMat);
+        rim.position.y = -0.18;
+        addPart(rim, 'dome');
+
+        const notch = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.20, 0.56),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 })
+        );
+        notch.position.set(0.68, -0.18, 0);
+        addPart(notch, 'notch');
+
+        // Internal P-N Chip & Cup
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.28 });
+        const chipPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.58, 0.12), metalMat);
+        chipPost.position.set(-0.22, 0.25, 0);
+        addPart(chipPost, 'chip');
+
+        const chipCup = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.66, 0.16), metalMat);
+        chipCup.position.set(0.18, 0.30, 0);
+        addPart(chipCup, 'chip');
+
+        // Anode (+) Long Leg (-X)
+        const anodeLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.95, 16), metalMat);
+        anodeLeg.position.set(-0.26, -1.22, 0);
+        addPart(anodeLeg, 'anode');
+        const anodeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        anodeCollar.position.set(-0.26, -0.38, 0);
+        addPart(anodeCollar, 'anode');
+
+        // Cathode (-) Short Leg (+X)
+        const cathodeLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.42, 16), metalMat);
+        cathodeLeg.position.set(0.26, -0.96, 0);
+        addPart(cathodeLeg, 'cathode');
+        const cathodeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 16), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+        cathodeCollar.position.set(0.26, -0.38, 0);
+        addPart(cathodeCollar, 'cathode');
+
+        iLight = new THREE.PointLight(0xff3b3b, 0, 6);
+        iLight.position.set(0, 0.55, 0);
+        iLedGroup.add(iLight);
+
+        iHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: makeHaloTex(), color: 0xff4444, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        iHalo.scale.set(3.2, 3.2, 1);
+        iHalo.position.set(0, 0.55, 0);
+        iLedGroup.add(iHalo);
+
+        iLedGroup.position.y = 0.22;
+        iScene.add(iLedGroup);
+
+        const dom = iRenderer.domElement;
+        dom.addEventListener('pointerdown', e => {
+          iOrbit.drag = true;
+          iOrbit.lastX = e.clientX;
+          iOrbit.lastY = e.clientY;
+          const rect = dom.getBoundingClientRect();
+          iPtr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          iPtr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          iRay.setFromCamera(iPtr, iCamera);
+          const hits = iRay.intersectObjects(iPickMeshes, false);
+          if (hits.length > 0 && hits[0].object.userData.partKey) {
+            selectLEDPart(hits[0].object.userData.partKey);
+          }
+        });
+        window.addEventListener('pointermove', e => {
+          if (!iOrbit.drag) return;
+          const dx = e.clientX - iOrbit.lastX;
+          const dy = e.clientY - iOrbit.lastY;
+          iOrbit.lastX = e.clientX;
+          iOrbit.lastY = e.clientY;
+          iOrbit.theta -= dx * 0.01;
+          iOrbit.phi = Math.max(0.3, Math.min(2.6, iOrbit.phi - dy * 0.01));
+          updateIntroCamera();
+        });
+        window.addEventListener('pointerup', () => { iOrbit.drag = false; });
+        dom.addEventListener('wheel', e => {
+          e.preventDefault();
+          iOrbit.radius = Math.max(2.0, Math.min(6.8, iOrbit.radius + e.deltaY * 0.003));
+          updateIntroCamera();
+        }, { passive: false });
+        window.addEventListener('resize', resizeIntro3D);
+
+        updateIntroCamera();
+        introReady = true;
+
+        function animateIntro() {
+          requestAnimationFrame(animateIntro);
+          if (state.screen === 'intro-led') {
+            if (!iOrbit.drag) iLedGroup.rotation.y += 0.004;
+            iRenderer.render(iScene, iCamera);
+          }
+        }
+        animateIntro();
+      }
+
+      function updateIntroCamera() {
+        if (!iCamera) return;
+        iCamera.position.set(
+          iOrbit.radius * Math.sin(iOrbit.phi) * Math.sin(iOrbit.theta),
+          iOrbit.radius * Math.cos(iOrbit.phi),
+          iOrbit.radius * Math.sin(iOrbit.phi) * Math.cos(iOrbit.theta)
+        );
+        iCamera.lookAt(0, -0.05, 0);
+      }
+
+      function resizeIntro3D() {
+        if (!introReady || !iRenderer || !iCamera) return;
+        const wrap = document.getElementById('intro-3d-wrap');
+        if (!wrap || wrap.clientWidth === 0) return;
+        iCamera.aspect = wrap.clientWidth / wrap.clientHeight;
+        iCamera.updateProjectionMatrix();
+        iRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      }
+
+      function selectLEDPart(key) {
+        const info = LED_PART_INFO[key];
+        if (!info) return;
+        state.introExplored.add(key);
+        if (state.introExplored.size >= 2) state.tasks.exploredLED = true;
+
+        document.getElementById('part-info-title').textContent = info.title;
+        document.getElementById('part-info-desc').textContent = info.desc;
+
+        document.querySelectorAll('.led-part-btn').forEach(b => {
+          const active = b.dataset.part === key;
+          b.className = 'led-part-btn w-full flex items-center gap-3 p-2.5 rounded-xl border text-left transition ' +
+            (active ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-300' : 'border-slate-200 hover:border-blue-400 hover:bg-blue-50/40');
+        });
+        updateSidebarProgress();
+      }
+
+      // =======================================================================
+      // 5. SCREEN 2: ANIMATED STEP-BY-STEP GUIDE
+      // =======================================================================
+      const GUIDE_STEPS = [
+        {
+          title: 'Nhận diện chân Anot (+) và Katot (-)',
+          caption: 'Chân dài hơn là Anot (+). Chân ngắn hơn và có cạnh vát phẳng là Katot (-).',
+          svg: `<svg viewBox="0 0 520 260" class="w-full max-w-lg h-auto">
+            <rect x="20" y="20" width="480" height="220" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+            <g transform="translate(260, 115)">
+              <path d="M -38 0 L -38 -42 A 38 38 0 0 1 38 -42 L 38 0 Z" fill="#ef4444" fill-opacity="0.28" stroke="#dc2626" stroke-width="3"/>
+              <rect x="-44" y="-2" width="84" height="10" rx="3" fill="#dc2626"/>
+              <line x1="-18" y1="8" x2="-18" y2="92" stroke="#dc2626" stroke-width="6" stroke-linecap="round"/>
+              <line x1="18" y1="8" x2="18" y2="62" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="-18" cy="92" r="9" fill="#ef4444" class="anim-glow"/>
+              <circle cx="18" cy="62" r="9" fill="#475569" class="anim-glow"/>
+            </g>
+            <text x="58" y="185" fill="#dc2626" font-size="15" font-weight="800">Chân dài: Anot (+)</text>
+            <line x1="195" y1="180" x2="232" y2="180" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="322" y="162" fill="#1e293b" font-size="15" font-weight="800">Chân ngắn: Katot (-)</text>
+            <line x1="288" y1="158" x2="315" y2="158" stroke="#1e293b" stroke-width="2" stroke-dasharray="4 3"/>
+          </svg>`
+        },
+        {
+          title: 'Lắp đèn LED vào bo mạch Breadboard',
+          caption: 'Đưa hai chân đèn LED cắm thẳng đứng vào hai hàng lỗ khác nhau trên Breadboard.',
+          svg: `<svg viewBox="0 0 520 260" class="w-full max-w-lg h-auto">
+            <rect x="20" y="20" width="480" height="220" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+            <rect x="110" y="158" width="300" height="58" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2.5"/>
+            <circle cx="242" cy="186" r="6" fill="#0866ff"/>
+            <circle cx="278" cy="186" r="6" fill="#0866ff"/>
+            <g class="anim-drop">
+              <g transform="translate(260, 102)">
+                <path d="M -26 0 L -26 -30 A 26 26 0 0 1 26 -30 L 26 0 Z" fill="#ef4444" fill-opacity="0.75" stroke="#dc2626" stroke-width="2.5"/>
+                <rect x="-30" y="-2" width="60" height="8" rx="2" fill="#b91c1c"/>
+                <line x1="-18" y1="6" x2="-18" y2="54" stroke="#dc2626" stroke-width="5" stroke-linecap="round"/>
+                <line x1="18" y1="6" x2="18" y2="42" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+              </g>
+            </g>
+            <text x="260" y="232" text-anchor="middle" fill="#0866ff" font-size="13" font-weight="700">↓ Cắm khớp vào 2 lỗ cắm trên Breadboard</text>
+          </svg>`
+        },
+        {
+          title: 'Nối dây nguồn DC 5V qua điện trở 220Ω',
+          caption: 'Dây Đỏ (+) nối vào Anot, dây Đen (-) nối qua điện trở hạn dòng 220Ω vào Katot.',
+          svg: `<svg viewBox="0 0 520 260" class="w-full max-w-lg h-auto">
+            <rect x="20" y="20" width="480" height="220" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+            <rect x="55" y="75" width="90" height="110" rx="12" fill="#eff6ff" stroke="#0866ff" stroke-width="2.5"/>
+            <text x="100" y="105" text-anchor="middle" fill="#0866ff" font-size="13" font-weight="800">DC 5V</text>
+            <circle cx="100" cy="130" r="10" fill="#dc2626"/><text x="100" y="135" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">+</text>
+            <circle cx="100" cy="162" r="10" fill="#1e293b"/><text x="100" y="167" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">−</text>
+            <path d="M 110 130 L 235 130" stroke="#ef4444" stroke-width="4"/>
+            <path d="M 110 162 L 420 162 L 420 130 L 385 130" fill="none" stroke="#334155" stroke-width="4"/>
+            <path d="M 110 130 L 235 130" stroke="#fde047" stroke-width="2" class="wire-flow"/>
+            <!-- LED -->
+            <circle cx="255" cy="130" r="22" fill="#ef4444" fill-opacity="0.25" stroke="#dc2626" stroke-width="2.5"/>
+            <text x="255" y="135" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="800">LED</text>
+            <!-- Resistor -->
+            <line x1="277" y1="130" x2="315" y2="130" stroke="#10b981" stroke-width="4"/>
+            <rect x="315" y="118" width="70" height="24" rx="7" fill="#e6cfa8" stroke="#b49a6c" stroke-width="2"/>
+            <text x="350" y="134" text-anchor="middle" fill="#78350f" font-size="12" font-weight="800">220Ω</text>
+          </svg>`
+        },
+        {
+          title: 'So sánh Đấu thuận (Sáng) và Đấu ngược (Tắt)',
+          caption: 'Đấu đúng cực: LED phát sáng. Đấu ngược cực: dòng điện bị chặn, LED không sáng.',
+          svg: `<svg viewBox="0 0 520 260" class="w-full max-w-lg h-auto">
+            <rect x="20" y="20" width="230" height="220" rx="16" fill="#ecfdf5" stroke="#10b981" stroke-width="2.5"/>
+            <circle cx="135" cy="105" r="46" fill="#ef4444" fill-opacity="0.25" class="anim-glow"/>
+            <circle cx="135" cy="105" r="24" fill="#ef4444" stroke="#fca5a5" stroke-width="3"/>
+            <text x="135" y="176" text-anchor="middle" fill="#047857" font-size="14" font-weight="800">ĐẤU ĐÚNG CỰC</text>
+            <text x="135" y="198" text-anchor="middle" fill="#065f46" font-size="12" font-weight="600">(+) → Anot | LED SÁNG ✓</text>
+
+            <rect x="270" y="20" width="230" height="220" rx="16" fill="#f8fafc" stroke="#94a3b8" stroke-width="2.5"/>
+            <circle cx="385" cy="105" r="24" fill="#7f1d1d" stroke="#475569" stroke-width="3"/>
+            <line x1="365" y1="85" x2="405" y2="125" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+            <text x="385" y="176" text-anchor="middle" fill="#334155" font-size="14" font-weight="800">ĐẤU NGƯỢC CỰC</text>
+            <text x="385" y="198" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">(-) → Anot | LED TẮT</text>
+          </svg>`
+        }
+      ];
+
+      function renderGuideStep() {
+        const s = GUIDE_STEPS[state.guideStep];
+        document.getElementById('guide-step-pill').textContent = `Bước ${state.guideStep + 1} / ${GUIDE_STEPS.length}`;
+        document.getElementById('guide-step-title').textContent = s.title;
+        document.getElementById('guide-visual-box').innerHTML = s.svg;
+        document.getElementById('guide-caption').textContent = s.caption;
+
+        const dots = document.getElementById('guide-dots').children;
+        for (let i = 0; i < dots.length; i++) {
+          dots[i].className = i === state.guideStep
+            ? 'w-7 h-2 rounded-full bg-meta-blue transition-all'
+            : 'w-2.5 h-2 rounded-full bg-slate-200 transition-all';
+        }
+        document.getElementById('guide-prev-btn').disabled = state.guideStep === 0;
+        document.getElementById('guide-next-label').textContent = state.guideStep === GUIDE_STEPS.length - 1 ? 'Thực hành ngay' : 'Tiếp tục';
+        if (state.guideStep === GUIDE_STEPS.length - 1) {
+          state.guideFinished = true;
+          updateSidebarProgress();
+        }
+      }
+
+      // =======================================================================
+      // 6. SCREEN 3a: INTERACTIVE WEB CIRCUIT SIMULATOR (SVG DRAG & DROP)
+      // =======================================================================
+      function evalSim(m) {
+        const complete = m.mounted && m.wired;
+        const forward = (m.rotated === m.swapped);
+        const lit = complete && m.power && forward;
+        const rev = complete && m.power && !forward;
+        const v = m.power ? 5.0 : 0.0;
+        const iMa = lit ? 13.6 : 0.0;
+        return { complete, forward, lit, rev, v, iMa };
+      }
+
+      function renderWebCircuit() {
+        const m = state.web;
+        const res = evalSim(m);
+
+        // Update milestones
+        if (m.mounted) state.tasks.mountedLED = true;
+        if (res.lit) state.tasks.forwardLit = true;
+        if (res.rev) state.tasks.reverseBlocked = true;
+
+        // Position LED
+        const ledEl = document.getElementById('svg-draggable-led');
+        ledEl.setAttribute('transform', m.mounted ? 'translate(340, 238)' : 'translate(102, 235)');
+
+        // Leg lengths & polarity tags based on rotation
+        const legL = document.getElementById('svg-leg-left');
+        const legR = document.getElementById('svg-leg-right');
+        const tagLBg = document.getElementById('svg-tag-left-bg');
+        const tagLTxt = document.getElementById('svg-tag-left-txt');
+        const tagRBg = document.getElementById('svg-tag-right-bg');
+        const tagRTxt = document.getElementById('svg-tag-right-txt');
+
+        if (!m.rotated) {
+          legL.setAttribute('y2', '52'); legR.setAttribute('y2', '36');
+          tagLBg.setAttribute('fill', '#dc2626'); tagLTxt.textContent = '+';
+          tagRBg.setAttribute('fill', '#334155'); tagRTxt.textContent = '−';
+        } else {
+          legL.setAttribute('y2', '36'); legR.setAttribute('y2', '52');
+          tagLBg.setAttribute('fill', '#334155'); tagLTxt.textContent = '−';
+          tagRBg.setAttribute('fill', '#dc2626'); tagRTxt.textContent = '+';
+        }
+
+        // Dropzone hint
+        document.getElementById('svg-led-dropzone').setAttribute('opacity', m.mounted ? '0.18' : '0.8');
+        document.getElementById('svg-drop-hint').setAttribute('opacity', m.mounted ? '0' : '1');
+
+        // Wires & Polarity routing
+        const wiresLayer = document.getElementById('svg-wires-layer');
+        wiresLayer.setAttribute('opacity', m.wired ? '1' : '0');
+        const wRed = document.getElementById('svg-wire-red');
+        const wBlk = document.getElementById('svg-wire-black');
+        const fRed = document.getElementById('svg-flow-red');
+        const fBlk = document.getElementById('svg-flow-black');
+
+        if (!m.swapped) {
+          wRed.setAttribute('d', 'M 687 312 C 687 385, 322 390, 322 276');
+          wBlk.setAttribute('d', 'M 783 312 C 783 402, 522 398, 522 276');
+          fRed.setAttribute('d', 'M 687 312 C 687 385, 322 390, 322 276');
+          fBlk.setAttribute('d', 'M 522 276 C 522 398, 783 402, 783 312');
+        } else {
+          wRed.setAttribute('d', 'M 687 312 C 687 385, 522 390, 522 276');
+          wBlk.setAttribute('d', 'M 783 312 C 783 402, 322 398, 322 276');
+          fRed.setAttribute('d', 'M 687 312 C 687 385, 522 390, 522 276');
+          fBlk.setAttribute('d', 'M 322 276 C 322 398, 783 402, 783 312');
+        }
+        fRed.setAttribute('opacity', res.lit ? '1' : '0');
+        fBlk.setAttribute('opacity', res.lit ? '1' : '0');
+
+        // LED Glow
+        document.getElementById('svg-led-glow').setAttribute('opacity', res.lit ? '1' : '0');
+        document.getElementById('svg-led-dome').setAttribute('fill', res.lit ? '#ff3b3b' : '#b91c1c');
+
+        // PSU LCD & Buttons
+        document.getElementById('svg-psu-v').textContent = res.v.toFixed(1) + ' V';
+        document.getElementById('svg-psu-i').textContent = res.iMa.toFixed(1) + ' mA';
+        document.getElementById('svg-psu-pol').textContent = m.swapped ? 'ĐẢO CỰC' : 'CHUẨN';
+        document.getElementById('svg-psu-pol').setAttribute('fill', m.swapped ? '#fbbf24' : '#22c55e');
+        document.querySelector('#svg-psu-power-btn rect').setAttribute('fill', m.power ? '#10b981' : '#64748b');
+        document.getElementById('svg-psu-power-txt').textContent = m.power ? 'ĐANG BẬT' : 'TẮT';
+
+        // Top Readouts & Status Pill
+        document.getElementById('web-v-read').textContent = res.v.toFixed(1) + 'V';
+        document.getElementById('web-i-read').textContent = res.iMa.toFixed(1) + ' mA';
+        document.getElementById('web-btn-mount-txt').textContent = m.mounted ? 'Tháo LED' : 'Lắp LED';
+        document.getElementById('web-btn-wire-txt').textContent = m.wired ? 'Tháo dây DC' : 'Nối dây DC';
+        document.getElementById('web-btn-power-txt').textContent = m.power ? 'Tắt nguồn' : 'Bật nguồn';
+
+        const pill = document.getElementById('web-status-pill');
+        const dot = document.getElementById('web-status-dot');
+        const txt = document.getElementById('web-status-text');
+        if (res.lit) {
+          pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-bold border border-emerald-300';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          txt.textContent = 'LED SÁNG – ĐẤU ĐÚNG CỰC';
+        } else if (res.rev) {
+          pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 text-xs sm:text-sm font-bold border border-amber-300';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+          txt.textContent = 'LED KHÔNG SÁNG – ĐẤU NGƯỢC CỰC';
+        } else if (m.power && !res.complete) {
+          pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-50 text-rose-800 text-xs sm:text-sm font-bold border border-rose-300';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+          txt.textContent = 'Mạch hở — Hãy lắp LED và nối dây DC';
+        } else {
+          pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold border border-slate-200';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+          txt.textContent = res.complete ? 'Mạch đã kín — Nhấn Bật nguồn DC' : 'Kéo thả đèn LED vào bo mạch để bắt đầu';
+        }
+        updateSidebarProgress();
+      }
+
+      // SVG Pointer Drag-and-Drop for Web LED
+      function initWebSVGDrag() {
+        const svg = document.getElementById('web-circuit-svg');
+        const ledEl = document.getElementById('svg-draggable-led');
+        let dragging = false;
+
+        function svgCoords(e) {
+          const pt = svg.createSVGPoint();
+          pt.x = e.clientX; pt.y = e.clientY;
+          return pt.matrixTransform(svg.getScreenCTM().inverse());
+        }
+
+        ledEl.addEventListener('pointerdown', e => {
+          dragging = true;
+          ledEl.setPointerCapture(e.pointerId);
+        });
+        ledEl.addEventListener('pointermove', e => {
+          if (!dragging) return;
+          const p = svgCoords(e);
+          const x = Math.max(70, Math.min(540, p.x));
+          const y = Math.max(90, Math.min(350, p.y));
+          ledEl.setAttribute('transform', `translate(${x}, ${y})`);
+        });
+        ledEl.addEventListener('pointerup', e => {
+          if (!dragging) return;
+          dragging = false;
+          const p = svgCoords(e);
+          if (p.x > 250 && p.x < 430 && p.y > 160 && p.y < 330) {
+            state.web.mounted = true;
+            toast('Đã lắp đèn LED vào bo mạch!', 'success');
+          } else {
+            state.web.mounted = false;
+            toast('Đã đặt đèn LED về khay linh kiện.', 'info');
+          }
+          renderWebCircuit();
+        });
+      }
+
+      // =======================================================================
+      // 7. SCREEN 3b: VR 3D ELECTRONICS LAB (THREE.JS + WEBXR META QUEST 3)
+      // =======================================================================
+      let vrReady = false;
+      let vScene, vCamera, vRenderer, vXRSession = null;
+      let vOrbit = { theta: 0.38, phi: 0.92, radius: 1.32, target: new THREE.Vector3(0, 0.82, 0), drag: false, dragLED: false, lx: 0, ly: 0 };
+      let vLedGroup, vLedMat, vLedLight, vLedHalo, vSlotRing, vWiresGroup, vPsuBtnMat, vBoardCtx, vBoardTex;
+      const vInteract = [];
+      const vRay = new THREE.Raycaster();
+      const vPtr = new THREE.Vector2();
+      const vPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.84);
+      const VR_TRAY = new THREE.Vector3(-0.34, 0.825, 0.14);
+      const VR_SLOT = new THREE.Vector3(-0.02, 0.835, 0.02);
+
+      function checkWebXR() {
+        const chip = document.getElementById('vr-xr-chip');
+        if (navigator.xr && navigator.xr.isSessionSupported) {
+          navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+            if (chip) chip.textContent = ok ? 'Meta Quest 3 • WebXR Sẵn sàng' : 'Chế độ 3D Desktop • WebXR Ready';
+          }).catch(() => {});
+        }
+      }
+
+      function initVR3D() {
+        if (vrReady) return;
+        const wrap = document.getElementById('vr-3d-wrap');
+        if (!wrap) return;
+
+        vScene = new THREE.Scene();
+        vScene.background = new THREE.Color(0x131d2e);
+        vCamera = new THREE.PerspectiveCamera(48, wrap.clientWidth / wrap.clientHeight, 0.05, 30);
+
+        vRenderer = new THREE.WebGLRenderer({ antialias: true });
+        vRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        vRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
+        vRenderer.xr.enabled = true;
+        wrap.appendChild(vRenderer.domElement);
+
+        vScene.add(new THREE.HemisphereLight(0xf0f6ff, 0x1e293b, 0.95));
+        const dl = new THREE.DirectionalLight(0xffffff, 0.95);
+        dl.position.set(1.2, 2.5, 1.5);
+        vScene.add(dl);
+
+        // Floor & Grid
+        const grid = new THREE.GridHelper(8, 24, 0x334155, 0x1e293b);
+        vScene.add(grid);
+
+        // Workbench
+        const table = new THREE.Mesh(
+          new THREE.BoxGeometry(1.45, 0.05, 0.82),
+          new THREE.MeshStandardMaterial({ color: 0xe9eef5, roughness: 0.45 })
+        );
+        table.position.set(0, 0.755, 0);
+        vScene.add(table);
+
+        // Breadboard
+        const bb = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 0.022, 0.24),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 })
+        );
+        bb.position.set(0, 0.791, 0.02);
+        vScene.add(bb);
+
+        vSlotRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.026, 0.034, 32),
+          new THREE.MeshBasicMaterial({ color: 0x0866ff, side: THREE.DoubleSide })
+        );
+        vSlotRing.rotation.x = -Math.PI / 2;
+        vSlotRing.position.set(-0.02, 0.805, 0.02);
+        vScene.add(vSlotRing);
+
+        // 220Ω Resistor
+        const resBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.011, 0.011, 0.055, 16),
+          new THREE.MeshStandardMaterial({ color: 0xe6cfa8, roughness: 0.55 })
+        );
+        resBody.rotation.z = Math.PI / 2;
+        resBody.position.set(0.065, 0.818, 0.02);
+        vScene.add(resBody);
+
+        // DC 5V Power Supply
+        const psu = new THREE.Group();
+        psu.position.set(0.36, 0.78, -0.06);
+        psu.rotation.y = -0.22;
+        const psuBox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.15, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 })
+        );
+        psuBox.position.y = 0.075;
+        psu.add(psuBox);
+
+        vPsuBtnMat = new THREE.MeshStandardMaterial({ color: 0x64748b });
+        const pwrBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.014, 16), vPsuBtnMat);
+        pwrBtn.rotation.x = Math.PI / 2;
+        pwrBtn.position.set(0.06, 0.095, 0.095);
+        pwrBtn.userData.vrAction = 'power';
+        vInteract.push(pwrBtn);
+        psu.add(pwrBtn);
+
+        const swapBtn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.014, 0.014, 0.014, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+        );
+        swapBtn.rotation.x = Math.PI / 2;
+        swapBtn.position.set(0.06, 0.055, 0.095);
+        swapBtn.userData.vrAction = 'swap';
+        vInteract.push(swapBtn);
+        psu.add(swapBtn);
+        vScene.add(psu);
+
+        // 3D LED
+        vLedGroup = new THREE.Group();
+        vLedGroup.position.copy(VR_TRAY);
+        vLedMat = new THREE.MeshStandardMaterial({
+          color: 0xb91c1c, emissive: 0x220000, emissiveIntensity: 0.15,
+          roughness: 0.2, transparent: true, opacity: 0.88
+        });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), vLedMat);
+        dome.position.y = 0.095; dome.userData.vrAction = 'led'; vInteract.push(dome);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.034, 20), vLedMat);
+        body.position.y = 0.078; body.userData.vrAction = 'led'; vInteract.push(body);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+        const legA = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.076, 10), legMat);
+        legA.position.set(-0.010, 0.018, 0);
+        const legK = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.058, 10), legMat);
+        legK.position.set(0.010, 0.027, 0);
+        const ringA = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.007, 10), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        ringA.position.set(-0.010, 0.050, 0);
+        const ringK = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.007, 10), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+        ringK.position.set(0.010, 0.050, 0);
+
+        vLedLight = new THREE.PointLight(0xff3b3b, 0, 0.85, 2);
+        vLedLight.position.set(0, 0.095, 0);
+        vLedHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: makeHaloTex(), color: 0xff4444, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        vLedHalo.scale.set(0.18, 0.18, 1);
+        vLedHalo.position.set(0, 0.095, 0);
+
+        vLedGroup.add(dome, body, legA, legK, ringA, ringK, vLedLight, vLedHalo);
+        vScene.add(vLedGroup);
+
+        // Floating 3D Status Board in VR
+        const bc = document.createElement('canvas');
+        bc.width = 512; bc.height = 200;
+        vBoardCtx = bc.getContext('2d');
+        vBoardTex = new THREE.CanvasTexture(bc);
+        const board = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.76, 0.30),
+          new THREE.MeshBasicMaterial({ map: vBoardTex })
+        );
+        board.position.set(0, 1.18, -0.36);
+        vScene.add(board);
+
+        // WebXR Controllers + Hand Tracking
+        const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -3)]);
+        const rayMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+        for (let i = 0; i < 2; i++) {
+          const ctrl = vRenderer.xr.getController(i);
+          ctrl.add(new THREE.Line(rayGeo, rayMat));
+          ctrl.addEventListener('selectstart', () => handleVRSelect(ctrl));
+          vScene.add(ctrl);
+          if (vRenderer.xr.getHand) {
+            const hand = vRenderer.xr.getHand(i);
+            hand.addEventListener('pinchstart', () => handleVRSelect(hand));
+            vScene.add(hand);
+          }
+        }
+
+        // Desktop Orbit & LED Drag
+        const dom = vRenderer.domElement;
+        dom.addEventListener('pointerdown', e => {
+          const rect = dom.getBoundingClientRect();
+          vPtr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          vPtr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          vOrbit.lx = e.clientX; vOrbit.ly = e.clientY;
+          vRay.setFromCamera(vPtr, vCamera);
+          const hits = vRay.intersectObjects(vInteract, false);
+          if (hits.length > 0) {
+            const act = hits[0].object.userData.vrAction;
+            if (act === 'power') { state.vr.power = !state.vr.power; syncVR3D(); return; }
+            if (act === 'swap') { state.vr.swapped = !state.vr.swapped; syncVR3D(); return; }
+            if (act === 'led') { vOrbit.dragLED = true; return; }
+          }
+          vOrbit.drag = true;
+        });
+        window.addEventListener('pointermove', e => {
+          if (vOrbit.dragLED) {
+            const rect = dom.getBoundingClientRect();
+            vPtr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            vPtr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            vRay.setFromCamera(vPtr, vCamera);
+            const pt = new THREE.Vector3();
+            if (vRay.ray.intersectPlane(vPlane, pt)) {
+              vLedGroup.position.set(Math.max(-0.5, Math.min(0.3, pt.x)), 0.855, Math.max(-0.2, Math.min(0.25, pt.z)));
+            }
+            return;
+          }
+          if (vOrbit.drag) {
+            const dx = e.clientX - vOrbit.lx;
+            const dy = e.clientY - vOrbit.ly;
+            vOrbit.lx = e.clientX; vOrbit.ly = e.clientY;
+            vOrbit.theta -= dx * 0.008;
+            vOrbit.phi = Math.max(0.25, Math.min(1.42, vOrbit.phi - dy * 0.008));
+            updateVRCamera();
+          }
+        });
+        window.addEventListener('pointerup', () => {
+          if (vOrbit.dragLED) {
+            vOrbit.dragLED = false;
+            state.vr.mounted = vLedGroup.position.distanceTo(VR_SLOT) < 0.16;
+            toast(state.vr.mounted ? 'Đã lắp LED vào bo mạch VR!' : 'Đặt LED về khay.', state.vr.mounted ? 'success' : 'info');
+            syncVR3D();
+          }
+          vOrbit.drag = false;
+        });
+        dom.addEventListener('wheel', e => {
+          e.preventDefault();
+          vOrbit.radius = Math.max(0.45, Math.min(2.2, vOrbit.radius + e.deltaY * 0.001));
+          updateVRCamera();
+        }, { passive: false });
+        window.addEventListener('resize', resizeVR3D);
+
+        updateVRCamera();
+        vrReady = true;
+        syncVR3D();
+
+        vRenderer.setAnimationLoop(() => {
+          if (state.screen === 'vr-practice' || vRenderer.xr.isPresenting) {
+            vRenderer.render(vScene, vCamera);
+          }
+        });
+      }
+
+      function handleVRSelect(srcObj) {
+        const m4 = new THREE.Matrix4().identity().extractRotation(srcObj.matrixWorld);
+        vRay.ray.origin.setFromMatrixPosition(srcObj.matrixWorld);
+        vRay.ray.direction.set(0, 0, -1).applyMatrix4(m4);
+        const hits = vRay.intersectObjects(vInteract, false);
+        if (hits.length > 0) {
+          const act = hits[0].object.userData.vrAction;
+          if (act === 'led') state.vr.mounted = !state.vr.mounted;
+          else if (act === 'power') state.vr.power = !state.vr.power;
+          else if (act === 'swap') state.vr.swapped = !state.vr.swapped;
+          syncVR3D();
+        }
+      }
+
+      function updateVRCamera() {
+        if (!vCamera || (vRenderer && vRenderer.xr.isPresenting)) return;
+        vCamera.position.set(
+          vOrbit.target.x + vOrbit.radius * Math.sin(vOrbit.phi) * Math.sin(vOrbit.theta),
+          Math.max(0.86, vOrbit.target.y + vOrbit.radius * Math.cos(vOrbit.phi)),
+          vOrbit.target.z + vOrbit.radius * Math.sin(vOrbit.phi) * Math.cos(vOrbit.theta)
+        );
+        vCamera.lookAt(vOrbit.target);
+      }
+
+      function resizeVR3D() {
+        if (!vrReady || !vRenderer || !vCamera) return;
+        const wrap = document.getElementById('vr-3d-wrap');
+        if (!wrap || wrap.clientWidth === 0) return;
+        vCamera.aspect = wrap.clientWidth / wrap.clientHeight;
+        vCamera.updateProjectionMatrix();
+        vRenderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      }
+
+      function rebuildVRWires() {
+        if (vWiresGroup) vScene.remove(vWiresGroup);
+        vWiresGroup = new THREE.Group();
+        if (!state.vr.wired) { vScene.add(vWiresGroup); return; }
+
+        const mkTube = (pts, hex) => {
+          const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+          return new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.004, 8, false), new THREE.MeshStandardMaterial({ color: hex }));
+        };
+        const leftPin = [-0.032, 0.812, 0.04];
+        const rightPin = [0.105, 0.812, 0.04];
+        const rDest = state.vr.swapped ? rightPin : leftPin;
+        const bDest = state.vr.swapped ? leftPin : rightPin;
+
+        vWiresGroup.add(mkTube([[0.30, 0.82, 0.04], [0.18, 0.88, 0.16], rDest], 0xef4444));
+        vWiresGroup.add(mkTube([[0.37, 0.82, 0.05], [0.22, 0.86, 0.20], bDest], 0x1e293b));
+        vWiresGroup.add(mkTube([[-0.008, 0.812, 0.04], [0.01, 0.832, 0.05], [0.025, 0.812, 0.04]], 0x10b981));
+        vScene.add(vWiresGroup);
+      }
+
+      function syncVR3D() {
+        if (!vrReady) return;
+        const m = state.vr;
+        const res = evalSim(m);
+        if (m.mounted) state.tasks.mountedLED = true;
+        if (res.lit) state.tasks.forwardLit = true;
+        if (res.rev) state.tasks.reverseBlocked = true;
+
+        if (!vOrbit.dragLED) vLedGroup.position.copy(m.mounted ? VR_SLOT : VR_TRAY);
+        vLedGroup.rotation.y = m.rotated ? Math.PI : 0;
+        vSlotRing.visible = !m.mounted;
+
+        if (res.lit) {
+          vLedMat.color.setHex(0xff3b3b); vLedMat.emissive.setHex(0xff1a1a); vLedMat.emissiveIntensity = 2.0;
+          vLedLight.intensity = 2.5; vLedHalo.material.opacity = 0.92;
+        } else {
+          vLedMat.color.setHex(0xb91c1c); vLedMat.emissive.setHex(0x220000); vLedMat.emissiveIntensity = 0.12;
+          vLedLight.intensity = 0; vLedHalo.material.opacity = 0;
+        }
+        vPsuBtnMat.color.setHex(m.power ? 0x10b981 : 0x64748b);
+        rebuildVRWires();
+
+        // Update 3D Board
+        const ctx = vBoardCtx;
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 512, 200);
+        ctx.strokeStyle = res.lit ? '#10b981' : (res.rev ? '#f59e0b' : '#334155');
+        ctx.lineWidth = 6; ctx.strokeRect(3, 3, 506, 194);
+        ctx.fillStyle = res.lit ? '#34d399' : (res.rev ? '#fbbf24' : '#e2e8f0');
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText(res.lit ? 'LED SÁNG – ĐẤU ĐÚNG CỰC' : (res.rev ? 'LED KHÔNG SÁNG – ĐẤU NGƯỢC CỰC' : 'PHÒNG THỰC HÀNH VR 3D'), 24, 78);
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 22px monospace';
+        ctx.fillText(`DC: ${res.v.toFixed(1)}V   |   R: 220Ω   |   I: ${res.iMa.toFixed(1)} mA`, 24, 145);
+        vBoardTex.needsUpdate = true;
+
+        // Update UI labels
+        document.getElementById('vr-act-mount-txt').textContent = m.mounted ? 'Tháo LED' : 'Lắp LED';
+        document.getElementById('vr-act-wire-txt').textContent = m.wired ? 'Tháo dây DC' : 'Nối dây DC';
+        document.getElementById('vr-act-power-txt').textContent = m.power ? 'Tắt nguồn' : 'Bật nguồn';
+
+        const pill = document.getElementById('vr-status-pill');
+        const dot = document.getElementById('vr-status-dot');
+        const txt = document.getElementById('vr-status-text');
+        if (res.lit) {
+          pill.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-300';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          txt.textContent = 'LED SÁNG – ĐẤU ĐÚNG CỰC (13.6 mA)';
+        } else if (res.rev) {
+          pill.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 text-xs font-bold border border-amber-300';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+          txt.textContent = 'LED KHÔNG SÁNG – ĐẤU NGƯỢC CỰC (0.0 mA)';
+        } else {
+          pill.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+          txt.textContent = res.complete ? 'Mạch đã kín — Bật nguồn DC' : 'Lắp LED và nối dây DC trên bàn 3D';
+        }
+        updateSidebarProgress();
+      }
+
+      async function toggleEnterVR() {
+        if (!navigator.xr) {
+          toast('Mở trang qua HTTPS trên Meta Quest Browser để vào chế độ VR.', 'info');
+          return;
+        }
+        try {
+          if (vXRSession) { await vXRSession.end(); return; }
+          const ok = await navigator.xr.isSessionSupported('immersive-vr');
+          if (!ok) {
+            toast('Thiết bị hiện tại là máy tính. Bạn có thể thực hành 3D trực tiếp ngay tại đây.', 'info');
+            return;
+          }
+          vXRSession = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+          });
+          vRenderer.xr.setSession(vXRSession);
+          document.getElementById('vr-enter-label').textContent = 'Thoát VR';
+          vXRSession.addEventListener('end', () => {
+            vXRSession = null;
+            document.getElementById('vr-enter-label').textContent = 'Enter VR';
+          });
+        } catch (err) {
+          toast('Không thể mở phiên WebXR trên trình duyệt này.', 'warn');
+        }
+      }
+
+      // =======================================================================
+      // 8. SCREEN 4: ASSESSMENT RENDERER
+      // =======================================================================
+      function renderAssessment() {
+        const items = [
+          { label: 'Nhận biết cấu tạo LED 3D', ok: state.tasks.exploredLED },
+          { label: 'Lắp LED vào bo mạch', ok: state.tasks.mountedLED },
+          { label: 'Đấu đúng cực (LED sáng)', ok: state.tasks.forwardLit },
+          { label: 'Đấu ngược cực (LED không sáng)', ok: state.tasks.reverseBlocked }
+        ];
+        const list = document.getElementById('assess-tasks-list');
+        list.innerHTML = items.map(it => `
+          <div class="flex items-center justify-between px-3 py-2.5 rounded-xl border ${it.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+            <span class="text-xs font-semibold text-slate-800">${it.label}</span>
+            <span class="text-xs font-bold ${it.ok ? 'text-emerald-600' : 'text-slate-400'}">${it.ok ? 'Đạt ✓' : 'Chưa'}</span>
+          </div>
+        `).join('');
+
+        const pracScore = items.filter(i => i.ok).length * 1.5; // max 6.0
+        const quizScore = state.quizCorrect * 1.0; // max 4.0
+        const total = Math.min(10, pracScore + quizScore);
+
+        document.getElementById('assess-score-num').textContent = total.toFixed(1);
+        const offset = 213.6 * (1 - total / 10);
+        document.getElementById('score-ring').style.strokeDashoffset = String(offset);
+
+        const grade = document.getElementById('assess-grade-label');
+        if (total >= 9) grade.textContent = 'Xuất sắc';
+        else if (total >= 7) grade.textContent = 'Đạt yêu cầu';
+        else if (total > 0) grade.textContent = 'Đang hoàn thiện';
+        else grade.textContent = 'Chưa hoàn thành';
+      }
+
+      // =======================================================================
+      // 9. EVENT BINDINGS
+      // =======================================================================
+      function bindAll() {
+        // Sidebar navigation
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchScreen(btn.dataset.screen));
+        });
+        document.querySelectorAll('[data-goto]').forEach(btn => {
+          btn.addEventListener('click', () => switchScreen(btn.dataset.goto));
+        });
+        document.getElementById('mobile-menu-btn').addEventListener('click', openSidebar);
+        document.getElementById('sidebar-backdrop').addEventListener('click', closeSidebar);
+
+        // Screen 1: Intro LED 3D
+        document.querySelectorAll('.led-part-btn').forEach(b => {
+          b.addEventListener('click', () => selectLEDPart(b.dataset.part));
+        });
+        document.getElementById('intro-led-glow-btn').addEventListener('click', () => {
+          state.introGlow = !state.introGlow;
+          if (iDomeMat) {
+            iDomeMat.color.setHex(state.introGlow ? 0xff3b3b : 0xdc2626);
+            iDomeMat.emissive.setHex(state.introGlow ? 0xff1a1a : 0x330000);
+            iDomeMat.emissiveIntensity = state.introGlow ? 1.8 : 0.2;
+            iLight.intensity = state.introGlow ? 2.5 : 0;
+            iHalo.material.opacity = state.introGlow ? 0.85 : 0;
+          }
+          document.getElementById('intro-glow-label').textContent = state.introGlow ? 'Tắt sáng' : 'Thử phát sáng';
+        });
+        document.getElementById('intro-zoom-in').addEventListener('click', () => { iOrbit.radius = Math.max(2.0, iOrbit.radius - 0.5); updateIntroCamera(); });
+        document.getElementById('intro-zoom-out').addEventListener('click', () => { iOrbit.radius = Math.min(6.8, iOrbit.radius + 0.5); updateIntroCamera(); });
+        document.getElementById('intro-cam-reset').addEventListener('click', () => { iOrbit.theta = 0.42; iOrbit.phi = 1.32; iOrbit.radius = 5.3; updateIntroCamera(); });
+
+        // Screen 2: Guide
+        document.getElementById('guide-prev-btn').addEventListener('click', () => {
+          if (state.guideStep > 0) { state.guideStep--; renderGuideStep(); }
+        });
+        document.getElementById('guide-next-btn').addEventListener('click', () => {
+          if (state.guideStep < GUIDE_STEPS.length - 1) { state.guideStep++; renderGuideStep(); }
+          else { switchScreen('web-practice'); }
+        });
+
+        // Screen 3a: Web Practice
+        initWebSVGDrag();
+        document.getElementById('web-btn-mount').addEventListener('click', () => { state.web.mounted = !state.web.mounted; renderWebCircuit(); });
+        document.getElementById('web-btn-rotate').addEventListener('click', () => { state.web.rotated = !state.web.rotated; renderWebCircuit(); });
+        document.getElementById('web-btn-wire').addEventListener('click', () => { state.web.wired = !state.web.wired; renderWebCircuit(); });
+        document.getElementById('web-btn-swap').addEventListener('click', () => { state.web.swapped = !state.web.swapped; renderWebCircuit(); });
+        document.getElementById('web-btn-power').addEventListener('click', () => { state.web.power = !state.web.power; renderWebCircuit(); });
+        document.getElementById('web-btn-reset').addEventListener('click', () => {
+          state.web = { mounted: false, rotated: false, wired: false, swapped: false, power: false };
+          renderWebCircuit();
+          toast('Đã đặt lại mạch Web.', 'info');
+        });
+        document.getElementById('svg-psu-power-btn').addEventListener('click', () => { state.web.power = !state.web.power; renderWebCircuit(); });
+        document.getElementById('svg-psu-swap-btn').addEventListener('click', () => { state.web.swapped = !state.web.swapped; renderWebCircuit(); });
+
+        // Screen 3b: VR Practice
+        document.getElementById('vr-enter-btn').addEventListener('click', toggleEnterVR);
+        document.getElementById('vr-act-mount').addEventListener('click', () => { state.vr.mounted = !state.vr.mounted; syncVR3D(); });
+        document.getElementById('vr-act-rotate').addEventListener('click', () => { state.vr.rotated = !state.vr.rotated; syncVR3D(); });
+        document.getElementById('vr-act-wire').addEventListener('click', () => { state.vr.wired = !state.vr.wired; syncVR3D(); });
+        document.getElementById('vr-act-swap').addEventListener('click', () => { state.vr.swapped = !state.vr.swapped; syncVR3D(); });
+        document.getElementById('vr-act-power').addEventListener('click', () => { state.vr.power = !state.vr.power; syncVR3D(); });
+        document.getElementById('vr-act-reset').addEventListener('click', () => {
+          state.vr = { mounted: false, rotated: false, wired: false, swapped: false, power: false };
+          syncVR3D();
+          toast('Đã đặt lại phòng VR.', 'info');
+        });
+        document.getElementById('vr-cam-front').addEventListener('click', () => { vOrbit.theta = 0.38; vOrbit.phi = 0.92; vOrbit.radius = 1.32; vOrbit.target.set(0, 0.82, 0); updateVRCamera(); });
+        document.getElementById('vr-cam-led').addEventListener('click', () => {
+          const p = state.vr.mounted ? VR_SLOT : VR_TRAY;
+          vOrbit.theta = 0.25; vOrbit.phi = 1.1; vOrbit.radius = 0.48; vOrbit.target.set(p.x, p.y + 0.05, p.z); updateVRCamera();
+        });
+        document.getElementById('vr-cam-top').addEventListener('click', () => { vOrbit.theta = 0; vOrbit.phi = 0.28; vOrbit.radius = 1.25; vOrbit.target.set(0.05, 0.80, 0.02); updateVRCamera(); });
+        document.getElementById('vr-move-fwd').addEventListener('click', () => { vOrbit.radius = Math.max(0.45, vOrbit.radius - 0.18); updateVRCamera(); });
+        document.getElementById('vr-move-back').addEventListener('click', () => { vOrbit.radius = Math.min(2.2, vOrbit.radius + 0.18); updateVRCamera(); });
+
+        // WASD movement in VR Lab on Desktop
+        window.addEventListener('keydown', e => {
+          if (state.screen !== 'vr-practice' || !vrReady) return;
+          const k = e.key.toLowerCase();
+          if (k === 'w') vOrbit.target.z -= 0.06;
+          else if (k === 's') vOrbit.target.z += 0.06;
+          else if (k === 'a') vOrbit.target.x -= 0.06;
+          else if (k === 'd') vOrbit.target.x += 0.06;
+          else return;
+          updateVRCamera();
+        });
+
+        // Screen 4: Assessment
+        document.getElementById('assess-quiz-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const a1 = fd.get('q1'), a2 = fd.get('q2'), a3 = fd.get('q3'), a4 = fd.get('q4');
+          const msg = document.getElementById('assess-quiz-msg');
+          if (!a1 || !a2 || !a3 || !a4) {
+            msg.textContent = 'Vui lòng chọn đủ 4 câu trả lời.';
+            msg.className = 'p-3 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+            msg.classList.remove('hidden');
+            return;
+          }
+          let ok = 0;
+          if (a1 === 'anode') ok++;
+          if (a2 === 'fwd') ok++;
+          if (a3 === 'off') ok++;
+          if (a4 === 'limit') ok++;
+          state.quizCorrect = ok;
+          state.quizSubmitted = true;
+          msg.textContent = ok === 4 ? 'Chính xác 4/4 câu! Bạn đã nắm vững nguyên lý hoạt động của LED.' : `Đúng ${ok}/4 câu. Bạn có thể kiểm tra lại và nộp lại.`;
+          msg.className = ok === 4
+            ? 'p-3 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200'
+            : 'p-3 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+          msg.classList.remove('hidden');
+          renderAssessment();
+          updateSidebarProgress();
+        });
+
+        document.getElementById('assess-reset-btn').addEventListener('click', () => {
+          state.quizSubmitted = false;
+          state.quizCorrect = 0;
+          document.getElementById('assess-quiz-form').reset();
+          document.getElementById('assess-quiz-msg').classList.add('hidden');
+          renderAssessment();
+          updateSidebarProgress();
+        });
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        if (window.lucide) window.lucide.createIcons();
+        checkWebXR();
+        bindAll();
+        switchScreen('intro-led');
+      });
+    })();
+  </script>
+</body>
+</html>
